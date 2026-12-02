@@ -30,8 +30,9 @@ MathWatch.ipa
 | --- | --- |
 | `MathWatch.ipa` | **主交付**。iOS 宿主 + 内嵌 Watch App，装到 iPhone |
 | `MathWatch-watchos.ipa` | 备用。**独立** watchOS App（已移除 companion 声明），可用 Xcode / Apple Configurator 直接装到手表 |
+| `MathWatch-signed.ipa` | 用你提供的 p12 + 描述文件**已签名**的版本：两个 `.app` 都带 `_CodeSignature` 与 `embedded.mobileprovision`，可直接装到 iPhone |
 
-两个都是**未签名** IPA，签名按约定由你自行处理。
+前两个是**未签名** IPA；`MathWatch-signed.ipa` 已用上述 Ad Hoc 证书签好。它仍受描述文件设备白名单约束（见下一节）。
 
 ## 选项 1：如何安装
 
@@ -89,6 +90,23 @@ Apple 官方技术说明 **TN2319** 把 watch App 安装时的 `Application Veri
 3. **改用企业 In-House 描述文件**：`ProvisionsAllDevices=true` 的企业分发描述文件不校验设备白名单，任意设备都能装，需要企业开发者账号。
 
 > 第二个常见坑也已在本仓库修掉：很多第三方签名工具只签外层 iOS App、**漏签 `Watch/` 目录里的嵌套 App**，同样会触发这个报错。`scripts/sign_ipa.sh` 先签 Watch App 再签 iOS App，两个 `.app` 都嵌入描述文件。
+
+### 换成 Apple 账号签名能不能装到手表？
+
+**能，但必须走 Xcode 自动签名，让 Xcode 把配对的手表 UDID 注册进描述文件。** 换账号本身不是关键，关键是描述文件的设备列表里有没有手表。
+
+Apple 官方说明：依附型 watchOS App 调试时，需要把「已配对 Apple Watch 的 iPhone」连到 Mac，Xcode 自动签名会创建所需签名资产并注册设备；`iOS App Development` 类型的描述文件同时覆盖 iOS 与 watchOS App，生成时需要勾选设备（含手表 UDID）。
+
+| 方式 | 能否装到手表 | 说明 |
+| --- | --- | --- |
+| 付费 Apple Developer Program + Xcode 自动签名 | **可以，最稳** | 官方标准路径，Xcode 自动注册 iPhone + Watch 并生成两份 development profile |
+| 免费 Apple ID（Personal Team）+ Xcode 自动签名 | **通常可以** | 依附型 Watch App 走 iOS App Development profile；设备配额 3 台（iPhone + Watch 够用），但签名 / App ID / 设备都 **7 天过期**，到期需重新 Run |
+| 只在侧载工具里换 Apple 账号，仍用这份 Ad Hoc 描述文件 | **不行** | 描述文件设备列表没变，手表 UDID 依旧缺失 |
+| 免费账号 + 独立 watchOS App（备用包直装手表） | **受限** | watch-only profile 在免费 Personal Team 下常配置失败，建议用付费账号 |
+
+操作：在 Mac 上打开 `MathWatch.xcodeproj`，两个 Target 都勾选 **Automatically manage signing**、选自己的 Team，连接已配对手表的 iPhone，选中 `MathWatchPhone` scheme 直接 Run。Xcode 会保留工程里的 `com.mathwatch.MathWatch`，一般无需手动改 Bundle ID；若手动改了，记得同步改 `MathWatch/Info.plist` 里的 `WKCompanionAppBundleIdentifier`（它是硬编码值）。
+
+**限制**：这条路径需要 Mac + Xcode。如果只有 Windows / Linux，无法让 Xcode 注册设备，仍走解法 1（付费账号后台注册手表 UDID → 重新生成 Ad Hoc 描述文件 → 用 `scripts/sign_ipa.sh` 重签）。
 
 ## 选项 2：代码改了什么
 

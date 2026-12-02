@@ -142,4 +142,4 @@ rm -f "$OUT"
 (cd "$WORK" && zip -qry "$OUT" Payload)
 unzip -t "$OUT" | tail -n 2
 ls -lh "$OUT"
-echo "签名完成：$OUT（未做设备实机验证）"
+echo "签名完成：${OUT}（未做设备实机验证）"
