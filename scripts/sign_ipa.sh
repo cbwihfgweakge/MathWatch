@@ -74,7 +74,20 @@ KCPASS=$(openssl rand -hex 16)
 security create-keychain -p "$KCPASS" "$KC"
 security set-keychain-settings -lut 3600 "$KC"
 security unlock-keychain -p "$KCPASS" "$KC"
-security import "$P12" -k "$KC" -P "$P12PASS" -T /usr/bin/codesign -A
+
+# macOS 的 security 只认 3DES/RC2 + SHA1 的 p12；OpenSSL 3 导出的
+# PBES2/AES-256/SHA256 格式会报 "MAC verification failed"。失败时自动转换。
+IMPORT_P12="$P12"
+if ! security import "$P12" -k "$KC" -P "$P12PASS" -T /usr/bin/codesign -A 2>/dev/null; then
+  echo "  原 p12 为新式加密，转换为 3DES + SHA1 兼容格式后重试"
+  openssl pkcs12 -in "$P12" -passin "pass:$P12PASS" -nocerts -nodes -out "$WORK/key.pem" 2>/dev/null
+  openssl pkcs12 -in "$P12" -passin "pass:$P12PASS" -clcerts -nokeys -out "$WORK/cert.pem" 2>/dev/null
+  openssl pkcs12 -export -inkey "$WORK/key.pem" -in "$WORK/cert.pem" \
+    -keypbe PBE-SHA1-3DES -certpbe PBE-SHA1-3DES -macalg sha1 \
+    -out "$WORK/compat.p12" -passout "pass:$P12PASS"
+  IMPORT_P12="$WORK/compat.p12"
+  security import "$IMPORT_P12" -k "$KC" -P "$P12PASS" -T /usr/bin/codesign -A
+fi
 security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$KCPASS" "$KC" >/dev/null 2>&1 || true
 ORIG=$(security list-keychains -d user | tr -d '"' | tr '\n' ' ')
 security list-keychains -d user -s "$KC" $ORIG

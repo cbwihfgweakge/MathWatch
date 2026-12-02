@@ -66,6 +66,30 @@ open MathWatch.xcodeproj
 
 前提同样是先用自己的证书签名。直接把 watchOS IPA 装到 **iPhone** 是无效路径，不要这么做。
 
+## 手表报「无法验证完整性」的原因（必读）
+
+Apple 官方技术说明 **TN2319** 把 watch App 安装时的 `Application Verification Failed / 无法验证完整性` 列为专门的故障类别，头号原因就是：**Apple Watch 的 UDID 没有加入描述文件的设备列表**。官方要求把 phone、watch、iPad 的 UDID 都添加到 Certificates, Identifiers & Profiles → Devices，再重新生成描述文件；配对的手表 UDID 可在 Xcode → Devices 窗口的 "Paired Watch Information" 一节看到。
+
+本次提供的证书包解析结果：
+
+| 字段 | 值 | 影响 |
+| --- | --- | --- |
+| 证书 | `iPhone Distribution: James Walker (BN9FBSM8L6)` | 有效至 2027-10-29 |
+| 描述文件类型 | Ad Hoc 分发（`get-task-allow=false`） | 只能装在已注册设备上 |
+| `ProvisionedDevices` | **1 台**（文件名即该 iPhone 的 UDID） | **手表 UDID 不在其中** → 手表安装被拒 |
+| `application-identifier` | `BN9FBSM8L6.app.snowleopard6351.opal6411` | 精确 App ID，非通配符 |
+| `Platform` | iOS / xrOS / visionOS | 未列 watchOS |
+
+**结论**：这是签名材料的限制，不是 App 代码或包结构问题。iPhone 能打开（UDID 匹配），手表装不上（UDID 不匹配）。重签、换安装工具、改代码都绕不过描述文件的设备白名单；描述文件是 Apple 签发的 CMS，改设备列表会使其失效。
+
+### 三条可执行解法
+
+1. **补手表 UDID 后重新生成描述文件（推荐）**：在 Apple Developer 后台（Team `BN9FBSM8L6`）把 Apple Watch 的 UDID 加进 Devices，重新生成包含 iPhone + Watch 两台设备的 Ad Hoc 描述文件，再用 `scripts/sign_ipa.sh` 重签一次。手表 UDID 可在 Xcode → Window → Devices and Simulators → 选中配对 iPhone → "Paired Watch Information" 获取，或在 iPhone 的 Watch App → 通用 → 关于本机查看。
+2. **改用 Xcode 自动签名**：在 Mac 上登录自己的 Apple ID，两个 Target 勾选自动签名后直接 Run 到 iPhone。Xcode 会自动注册配对设备并为 Watch App 生成描述文件，免费账号也可用（签名 7 天有效）。
+3. **改用企业 In-House 描述文件**：`ProvisionsAllDevices=true` 的企业分发描述文件不校验设备白名单，任意设备都能装，需要企业开发者账号。
+
+> 第二个常见坑也已在本仓库修掉：很多第三方签名工具只签外层 iOS App、**漏签 `Watch/` 目录里的嵌套 App**，同样会触发这个报错。`scripts/sign_ipa.sh` 先签 Watch App 再签 iOS App，两个 `.app` 都嵌入描述文件。
+
 ## 选项 2：代码改了什么
 
 - `project.yml`：从单 watchOS target 改为 `MathWatchPhone`（iOS）+ `MathWatchWatch`（watchOS）双 target，显式声明两个 scheme，避免自动 scheme 把两个平台混编。
@@ -76,7 +100,7 @@ open MathWatch.xcodeproj
 
 引擎与 UI 源码（8 个 Swift 文件）保持不变。
 
-## 签名要点
+## 签名要点与一键重签
 
 | Target | Bundle ID | 平台 |
 | --- | --- | --- |
@@ -84,6 +108,23 @@ open MathWatch.xcodeproj
 | `MathWatchWatch` | `com.mathwatch.MathWatch.watch` | watchOS 9+ |
 
 非独立 Watch App 需要在 Apple Developer 后台为这两个 ID 各建 App ID 与描述文件；用 Xcode 自动签名可省去手工环节。若手动 `codesign` 重签，注意 `Payload/MathWatch.app/Watch/MathWatchWatch.app` 也要一并签，且两者的 Team ID 必须一致。
+
+在 macOS 上用自己的 p12 + 描述文件重签（换成含手表 UDID 的描述文件后直接复用）：
+
+```bash
+bash scripts/sign_ipa.sh \
+  MathWatch.ipa \
+  证书.p12 \
+  'p12密码' \
+  描述文件.mobileprovision \
+  MathWatch-signed.ipa
+```
+
+脚本做了这些事：解析描述文件里的 App ID / Team / 设备列表 → 导入证书到临时钥匙串 → 改写两个 `.app` 的 `CFBundleIdentifier` 并嵌入描述文件 → **先签 Watch App、再签 iOS App** → `codesign --verify --deep --strict` 校验 → 重新打包。描述文件为精确 App ID 时，两个 App 的 Bundle ID 会统一为该 App ID（Ad Hoc 精确 profile 只能匹配一个 ID）；通配符 App ID 时保留原 Bundle ID。
+
+p12 兼容性：OpenSSL 3 导出的 PBES2/AES-256/SHA256 格式 macOS `security import` 无法识别（报 `MAC verification failed`），脚本会自动转成 3DES + SHA1 兼容格式后重试，不需要手工处理。
+
+CI 侧的 `.github/workflows/sign-ipa.yml` 使用同样的脚本，证书经加密 Secret 传入 runner，不写入仓库。
 
 ## 功能
 
