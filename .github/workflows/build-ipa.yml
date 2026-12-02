@@ -1,0 +1,86 @@
+name: Build unsigned watchOS IPA
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: macos-14
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Probe toolchain
+        run: |
+          xcodebuild -version
+          xcrun --sdk watchos --show-sdk-path
+          xcrun --sdk watchos --show-sdk-version
+
+      - name: Ensure XcodeGen
+        run: |
+          if ! command -v xcodegen >/dev/null 2>&1; then
+            brew install xcodegen
+          fi
+          xcodegen --version
+
+      - name: Generate Xcode project
+        run: xcodegen generate --spec project.yml
+
+      - name: Build watchOS app (unsigned)
+        run: |
+          set -e
+          xcodebuild \
+            -project MathWatch.xcodeproj \
+            -target MathWatch \
+            -configuration Release \
+            -sdk watchos \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            clean build
+          echo "---- products ----"
+          find build/Build/Products -maxdepth 3 -name "*.app" -type d -print
+
+      - name: Package IPA
+        run: |
+          set -e
+          APP=$(find build/Build/Products -name "MathWatch.app" -type d | head -n 1)
+          test -n "$APP" || { echo "MathWatch.app not found"; exit 1; }
+          echo "APP=$APP"
+          rm -rf Payload MathWatch.ipa
+          mkdir -p Payload
+          cp -R "$APP" Payload/
+          zip -qry MathWatch.ipa Payload
+          unzip -t MathWatch.ipa | tail -n 3
+          ls -lh MathWatch.ipa
+
+      - name: Publish IPA as release asset
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          TAG="build-${{ github.run_number }}"
+          if gh release create "$TAG" MathWatch.ipa \
+              --repo "$GITHUB_REPOSITORY" \
+              --title "MathWatch unsigned IPA ${TAG}" \
+              --notes "Unsigned watchOS IPA built by GitHub Actions. Sign it with your own Apple Developer team before installing." 2>/dev/null; then
+            echo "Release $TAG created"
+          else
+            echo "Release exists, replacing asset"
+            gh release upload "$TAG" MathWatch.ipa --repo "$GITHUB_REPOSITORY" --clobber
+          fi
+          echo "Download URL: https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}/MathWatch.ipa"
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: MathWatch-unsigned-ipa
+          path: MathWatch.ipa
+          if-no-files-found: error

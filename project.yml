@@ -1,0 +1,33 @@
+name: MathWatch
+options:
+  bundleIdPrefix: com.mathwatch
+  xcodeVersion: "15.0"
+  projectFormat: xcode15_0
+  deploymentTarget:
+    watchOS: "9.0"
+  settingPresets: all
+targets:
+  MathWatch:
+    type: application.watchapp2
+    platform: watchOS
+    deploymentTarget: "9.0"
+    sources:
+      - path: MathWatch
+        excludes:
+          - "Info.plist"
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.mathwatch.MathWatch
+        PRODUCT_NAME: MathWatch
+        INFOPLIST_FILE: MathWatch/Info.plist
+        GENERATE_INFOPLIST_FILE: "NO"
+        SWIFT_VERSION: "5.0"
+        WATCHOS_DEPLOYMENT_TARGET: "9.0"
+        TARGETED_DEVICE_FAMILY: "4"
+        CODE_SIGNING_ALLOWED: "NO"
+        CODE_SIGNING_REQUIRED: "NO"
+        CODE_SIGN_IDENTITY: ""
+        ASSETCATALOG_COMPILER_APPICON_NAME: ""
+        ENABLE_PREVIEWS: "NO"
+        SWIFT_OPTIMIZATION_LEVEL: "-O"
+        SWIFT_EMIT_LOC_STRINGS: "YES"
