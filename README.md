@@ -35,7 +35,8 @@ xcodegen generate                 # 生成 MathWatch.xcodeproj
 xcodebuild -project MathWatch.xcodeproj \
   -target MathWatch -configuration Release -sdk watchos \
   SYMROOT="$PWD/build" \
-  CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO clean build
+  CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO \
+  ONLY_ACTIVE_ARCH=YES DISABLE_DIAMOND_PROBLEM_DIAGNOSTIC=YES clean build
 ```
 
 生成的 `.app` 在 `build/Release-watchos/MathWatch.app`。打包 IPA：

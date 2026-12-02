@@ -25,6 +25,8 @@ xcodebuild \
   CODE_SIGNING_ALLOWED=NO \
   CODE_SIGNING_REQUIRED=NO \
   CODE_SIGN_IDENTITY="" \
+  ONLY_ACTIVE_ARCH=YES \
+  DISABLE_DIAMOND_PROBLEM_DIAGNOSTIC=YES \
   clean build
 
 APP=$(find build -name "MathWatch.app" -type d | head -n 1)
