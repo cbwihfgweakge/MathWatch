@@ -1,13 +1,7 @@
 name: Build unsigned watchOS IPA
 
 on:
-  push:
-    branches: [ main ]
   workflow_dispatch:
-
-concurrency:
-  group: mathwatch-ipa
-  cancel-in-progress: true
 
 permissions:
   contents: write
