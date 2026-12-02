@@ -1,8 +1,10 @@
 build/
+dist/
 DerivedData/
 *.xcodeproj
 *.xcworkspace
 Payload/
+watchipa/
 *.ipa
 .DS_Store
 *.mobileprovision
