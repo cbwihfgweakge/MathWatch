@@ -8,7 +8,10 @@ options:
   settingPresets: all
 targets:
   MathWatch:
-    type: application.watchapp2
+    # Xcode 16 命令行下 application.watchapp2 会触发 CopyAndPreserveArchs 与 Ld
+    # 争用同一可执行文件（Multiple commands produce）。改用普通 application + watchOS SDK，
+    # Info.plist 中的 WKApplication / UIDeviceFamily=4 仍使其成为可安装的 Watch App。
+    type: application
     platform: watchOS
     deploymentTarget: "9.0"
     sources:

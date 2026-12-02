@@ -16,20 +16,21 @@ echo "[1/4] 生成 Xcode 工程"
 xcodegen generate --spec project.yml
 
 echo "[2/4] 编译 watchOS App（未签名）"
+rm -rf build
 xcodebuild \
   -project MathWatch.xcodeproj \
-  -target MathWatch \
+  -scheme MathWatch \
   -configuration Release \
   -sdk watchos \
-  SYMROOT="$PWD/build" \
+  -derivedDataPath build \
   CODE_SIGNING_ALLOWED=NO \
   CODE_SIGNING_REQUIRED=NO \
-  CODE_SIGN_IDENTITY="" \
+  CODE_SIGN_IDENTITY= \
   ONLY_ACTIVE_ARCH=YES \
   DISABLE_DIAMOND_PROBLEM_DIAGNOSTIC=YES \
-  clean build
+  build
 
-APP=$(find build -name "MathWatch.app" -type d | head -n 1)
+APP=$(find build -name "MathWatch.app" -type d | head -n 1 || true)
 if [ -z "$APP" ]; then
   echo "未找到 MathWatch.app，编译失败" >&2
   exit 1
