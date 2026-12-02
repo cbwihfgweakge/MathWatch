@@ -40,18 +40,18 @@ jobs:
             -target MathWatch \
             -configuration Release \
             -sdk watchos \
-            -derivedDataPath build \
+            SYMROOT="$PWD/build" \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY="" \
             clean build
           echo "---- products ----"
-          find build/Build/Products -maxdepth 3 -name "*.app" -type d -print
+          find build -maxdepth 4 -name "*.app" -type d -print
 
       - name: Package IPA
         run: |
           set -e
-          APP=$(find build/Build/Products -name "MathWatch.app" -type d | head -n 1)
+          APP=$(find build -name "MathWatch.app" -type d | head -n 1)
           test -n "$APP" || { echo "MathWatch.app not found"; exit 1; }
           echo "APP=$APP"
           rm -rf Payload MathWatch.ipa

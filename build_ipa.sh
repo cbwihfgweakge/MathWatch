@@ -21,13 +21,13 @@ xcodebuild \
   -target MathWatch \
   -configuration Release \
   -sdk watchos \
-  -derivedDataPath build \
+  SYMROOT="$PWD/build" \
   CODE_SIGNING_ALLOWED=NO \
   CODE_SIGNING_REQUIRED=NO \
   CODE_SIGN_IDENTITY="" \
   clean build
 
-APP=$(find build/Build/Products -name "MathWatch.app" -type d | head -n 1)
+APP=$(find build -name "MathWatch.app" -type d | head -n 1)
 if [ -z "$APP" ]; then
   echo "未找到 MathWatch.app，编译失败" >&2
   exit 1

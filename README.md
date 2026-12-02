@@ -34,14 +34,15 @@ cd MathWatch
 xcodegen generate                 # 生成 MathWatch.xcodeproj
 xcodebuild -project MathWatch.xcodeproj \
   -target MathWatch -configuration Release -sdk watchos \
+  SYMROOT="$PWD/build" \
   CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO clean build
 ```
 
-生成的 `.app` 在 `build/Build/Products/Release-watchos/MathWatch.app`。打包 IPA：
+生成的 `.app` 在 `build/Release-watchos/MathWatch.app`。打包 IPA：
 
 ```bash
 rm -rf Payload && mkdir Payload
-cp -R build/Build/Products/Release-watchos/MathWatch.app Payload/
+cp -R build/Release-watchos/MathWatch.app Payload/
 zip -qry MathWatch.ipa Payload
 ```
 
