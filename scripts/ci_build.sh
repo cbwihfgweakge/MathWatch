@@ -61,6 +61,10 @@ cp -R "$WATCH_APP" dist/MathWatchWatch.app
 mkdir -p dist/MathWatch.app/Watch
 cp -R "$WATCH_APP" dist/MathWatch.app/Watch/
 
+# 备用包做成「独立 watchOS App」：移除对 iOS 宿主的依赖声明，
+# 这样可用 Xcode / Apple Configurator 直接把它装到手表。
+plutil -remove WKCompanionAppBundleIdentifier dist/MathWatchWatch.app/Info.plist
+
 test -f dist/MathWatch.app/MathWatch || { echo "iOS 可执行文件缺失" >&2; exit 1; }
 test -f dist/MathWatch.app/Watch/MathWatchWatch.app/MathWatchWatch || {
   echo "Watch App 可执行文件缺失" >&2; exit 1;

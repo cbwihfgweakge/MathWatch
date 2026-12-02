@@ -29,7 +29,7 @@ MathWatch.ipa
 | 文件 | 用途 |
 | --- | --- |
 | `MathWatch.ipa` | **主交付**。iOS 宿主 + 内嵌 Watch App，装到 iPhone |
-| `MathWatch-watchos.ipa` | 备用。裸 watchOS App，用 Xcode / Apple Configurator 直接装到手表 |
+| `MathWatch-watchos.ipa` | 备用。**独立** watchOS App（已移除 companion 声明），可用 Xcode / Apple Configurator 直接装到手表 |
 
 两个都是**未签名** IPA，签名按约定由你自行处理。
 
@@ -59,7 +59,7 @@ open MathWatch.xcodeproj
 
 ### 方式 C — 直接装到 Apple Watch（对应备用 IPA）
 
-`MathWatch-watchos.ipa` 是独立 watchOS App，不走 iPhone 分发：
+`MathWatch-watchos.ipa` 是独立 watchOS App，不走 iPhone 分发。构建时已把这份副本的 `WKCompanionAppBundleIdentifier` 移除，因此它不要求 iPhone 上先装宿主 App：
 
 - Xcode → Window → **Devices and Simulators** → 选中已配对的 Apple Watch →「Installed Apps」下的 `+` → 选择 IPA / `.app`；
 - 或用 **Apple Configurator 2**（Mac）把 IPA 拖到手表。
