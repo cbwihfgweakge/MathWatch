@@ -1,0 +1,71 @@
+name: Sign IPA with supplied certificate
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  sign:
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Decode signing materials from secrets
+        env:
+          MW_P12_B64: ${{ secrets.MW_P12_B64 }}
+          MW_PROFILE_B64: ${{ secrets.MW_PROFILE_B64 }}
+        run: |
+          set -e
+          mkdir -p signing
+          test -n "$MW_P12_B64" || { echo "缺少 MW_P12_B64"; exit 1; }
+          test -n "$MW_PROFILE_B64" || { echo "缺少 MW_PROFILE_B64"; exit 1; }
+          printf '%s' "$MW_P12_B64" | python3 -c "import base64,sys;open('signing/cert.p12','wb').write(base64.b64decode(sys.stdin.read()))"
+          printf '%s' "$MW_PROFILE_B64" | python3 -c "import base64,sys;open('signing/profile.mobileprovision','wb').write(base64.b64decode(sys.stdin.read()))"
+          ls -lh signing/
+
+      - name: Fetch unsigned IPA from build-12
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          gh release download build-12 --repo "$GITHUB_REPOSITORY" \
+            --pattern 'MathWatch.ipa' --output MathWatch-unsigned.ipa
+          unzip -t MathWatch-unsigned.ipa | tail -n 2
+          ls -lh MathWatch-unsigned.ipa
+
+      - name: Sign iOS host and embedded Watch app
+        env:
+          MW_P12_PASSWORD: ${{ secrets.MW_P12_PASSWORD }}
+        run: |
+          set -e
+          bash scripts/sign_ipa.sh \
+            MathWatch-unsigned.ipa \
+            signing/cert.p12 \
+            "$MW_P12_PASSWORD" \
+            signing/profile.mobileprovision \
+            MathWatch-signed.ipa
+
+      - name: Verify signed IPA structure
+        run: |
+          set -e
+          rm -rf verify && mkdir verify
+          unzip -q MathWatch-signed.ipa -d verify
+          echo "== 签名文件位置 =="
+          find verify/Payload \( -name '_CodeSignature' -o -name 'embedded.mobileprovision' \) -print | sort
+          echo "== Bundle ID =="
+          plutil -p verify/Payload/MathWatch.app/Info.plist | grep CFBundleIdentifier
+          plutil -p verify/Payload/MathWatch.app/Watch/MathWatchWatch.app/Info.plist | grep -E 'CFBundleIdentifier|WKCompanionAppBundleIdentifier'
+          echo "== codesign 验证 =="
+          codesign --verify --deep --strict --verbose=2 verify/Payload/MathWatch.app 2>&1 | tail -n 8
+
+      - name: Upload signed IPA as private artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: MathWatch-signed-ipa
+          path: MathWatch-signed.ipa
+          if-no-files-found: error
+          retention-days: 1
